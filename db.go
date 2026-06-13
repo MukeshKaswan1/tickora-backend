@@ -46,11 +46,12 @@ func InitDB() {
 
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL != "" {
-		// Clean up unsupported parameters like 'schema=public' that lib/pq does not support
+		// Clean up unsupported parameters that lib/pq does not support
 		u, err := url.Parse(dbURL)
 		if err == nil {
 			q := u.Query()
-			q.Del("schema")
+			q.Del("schema")          // Prisma-style param, not valid in lib/pq
+			q.Del("channel_binding") // NeonDB param, not supported by lib/pq
 			u.RawQuery = q.Encode()
 			dbURL = u.String()
 		}
@@ -92,8 +93,13 @@ func InitDB() {
 
 	var err error
 
-	// Connect to default 'postgres' database first to ensure the target database exists
-	createDatabaseIfNotExists(dbURL)
+	// createDatabaseIfNotExists only makes sense for local Postgres where we have
+	// superuser access. Skip it for cloud providers like NeonDB which manage their
+	// own databases and don't expose the 'postgres' superuser database.
+	isLocal := strings.Contains(dbURL, "localhost") || strings.Contains(dbURL, "127.0.0.1")
+	if isLocal {
+		createDatabaseIfNotExists(dbURL)
+	}
 
 	DB, err = sql.Open("postgres", dbURL)
 	if err != nil {

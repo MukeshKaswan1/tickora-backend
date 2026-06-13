@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/rs/cors"
 )
@@ -38,14 +39,22 @@ func main() {
 	}
 
 	// Set up CORS
+	// AllowCredentials is true — always use exact origin URLs.
+	allowedOrigins := []string{
+		"http://localhost:3000",
+		"http://localhost:3001",
+		"https://tickora-frontend.vercel.app",
+	}
+	// Allow additional origins via env var (comma-separated) for preview deployments
+	if extra := os.Getenv("EXTRA_ORIGINS"); extra != "" {
+		for _, o := range strings.Split(extra, ",") {
+			if o = strings.TrimSpace(o); o != "" {
+				allowedOrigins = append(allowedOrigins, o)
+			}
+		}
+	}
 	corsHandler := cors.New(cors.Options{
-		AllowedOrigins: []string{
-			"http://localhost:3000",
-			"http://localhost:3001",
-			"https://tickora-frontend.vercel.app",
-			// Update the line below with your actual Vercel deployment URL after first deploy
-			"https://*.vercel.app",
-		},
+		AllowedOrigins:   allowedOrigins,
 		AllowedMethods:   []string{"GET", "POST", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Authorization", "Content-Type"},
 		AllowCredentials: true,
